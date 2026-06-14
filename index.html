@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>BPI · Impressoras</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg:       #0d0d0f;
+    --surface:  #141416;
+    --surface2: #1c1c1f;
+    --border:   #2a2a2e;
+    --text:     #f0f0f2;
+    --text2:    #a0a0a8;
+    --text3:    #5a5a64;
+    --accent:   #4f8ef7;
+    --green:    #34d399;
+    --yellow:   #fbbf24;
+    --red:      #f87171;
+    --mono:     'JetBrains Mono', monospace;
+    --radius:   14px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bot: env(safe-area-inset-bottom, 0px);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: 'Inter', -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    overscroll-behavior: none;
+  }
+
+  /* ── TOPBAR ── */
+  .topbar {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(13,13,15,.92);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    padding: calc(var(--safe-top) + 12px) 16px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .topbar-left { display: flex; flex-direction: column; gap: 1px; }
+  .topbar-title { font-size: 17px; font-weight: 700; letter-spacing: -0.3px; }
+  .topbar-title span { color: var(--accent); }
+  .topbar-sub { font-size: 11px; color: var(--text3); }
+
+  /* ── STATS ROW ── */
+  .stats-row {
+    display: flex; gap: 8px; padding: 12px 16px;
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .stats-row::-webkit-scrollbar { display: none; }
+  .stat-pill {
+    flex-shrink: 0;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 20px; padding: 6px 14px;
+    display: flex; align-items: center; gap: 6px;
+    font-size: 12px; color: var(--text2); cursor: pointer;
+    transition: all .15s;
+  }
+  .stat-pill.active, .stat-pill:active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .stat-pill strong { font-size: 14px; font-weight: 700; color: var(--text); }
+  .stat-pill.active strong { color: #fff; }
+
+  /* ── SEARCH ── */
+  .search-wrap { padding: 0 16px 12px; }
+  .search-box {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px 14px;
+  }
+  .search-box svg { flex-shrink: 0; color: var(--text3); }
+  .search-box input {
+    flex: 1; background: none; border: none; color: var(--text);
+    font-size: 15px; font-family: inherit; outline: none;
+  }
+  .search-box input::placeholder { color: var(--text3); }
+  .search-clear { color: var(--text3); font-size: 18px; cursor: pointer; padding: 0 2px; }
+
+  /* ── LIST ── */
+  .list { padding: 0 16px; display: flex; flex-direction: column; gap: 10px; padding-bottom: calc(var(--safe-bot) + 20px); }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px 16px;
+    display: flex; align-items: flex-start; gap: 12px;
+    cursor: pointer; transition: all .15s; position: relative;
+    -webkit-user-select: none;
+  }
+  .card:active { transform: scale(.98); background: var(--surface2); }
+
+  .card-status {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-top: 5px;
+  }
+  .card-status.pendente    { background: var(--yellow); box-shadow: 0 0 6px var(--yellow); }
+  .card-status.concluido   { background: var(--green);  box-shadow: 0 0 6px var(--green);  }
+  .card-status.aguarda     { background: var(--accent);  box-shadow: 0 0 6px var(--accent); }
+
+  .card-body { flex: 1; min-width: 0; }
+  .card-title {
+    font-size: 14px; font-weight: 600; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    margin-bottom: 3px;
+  }
+  .card-sub {
+    font-size: 12px; color: var(--text2);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    margin-bottom: 6px;
+  }
+  .card-meta { display: flex; gap: 8px; flex-wrap: wrap; }
+  .card-tag {
+    font-size: 10px; font-family: var(--mono);
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 5px; padding: 2px 7px; color: var(--text3);
+  }
+  .card-tag.new-model { color: var(--accent); border-color: rgba(79,142,247,.3); background: rgba(79,142,247,.08); }
+  .card-tag.date-ok     { color: var(--green);  border-color: rgba(52,211,153,.3);  background: rgba(52,211,153,.08); }
+  .card-tag.date-soon   { color: var(--yellow); border-color: rgba(251,191,36,.3);  background: rgba(251,191,36,.08); }
+  .card-tag.date-late   { color: var(--red);    border-color: rgba(248,113,113,.3); background: rgba(248,113,113,.08); }
+  .card-tag.date-done   { color: var(--text3);  border-color: var(--border); }
+
+  /* Swipe container */
+  .card-wrap { position: relative; overflow: hidden; border-radius: var(--radius); }
+  .card-swipe-bg {
+    position: absolute; inset: 0; border-radius: var(--radius);
+    display: flex; align-items: center; justify-content: flex-end;
+    padding: 0 20px; gap: 10px;
+    font-size: 12px; font-weight: 600; pointer-events: none;
+  }
+  .card-swipe-bg.left  { justify-content: flex-start; background: rgba(52,211,153,.15); color: var(--green); }
+  .card-swipe-bg.right { justify-content: flex-end;   background: rgba(79,142,247,.15); color: var(--accent); }
+  .swipe-hint { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+
+  /* Quick action row below card */
+  .quick-actions {
+    display: flex; gap: 8px; padding: 0 0 0 20px; margin-top: -4px; margin-bottom: 6px;
+  }
+  .qa-btn {
+    font-size: 11px; font-weight: 600; padding: 5px 12px; border-radius: 20px;
+    border: none; cursor: pointer; font-family: inherit; transition: opacity .15s;
+  }
+  .qa-btn:active { opacity: .7; }
+  .qa-btn.done    { background: rgba(52,211,153,.15); color: var(--green);  border: 1px solid rgba(52,211,153,.3); }
+  .qa-btn.aguarda { background: rgba(79,142,247,.15);  color: var(--accent); border: 1px solid rgba(79,142,247,.3); }
+  .qa-btn.revert  { background: rgba(248,113,113,.1);  color: var(--red);    border: 1px solid rgba(248,113,113,.3); }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text3); }
+  .empty-state div:first-child { font-size: 40px; margin-bottom: 12px; }
+  .empty-state div:last-child { font-size: 14px; }
+
+  /* ── BOTTOM SHEET MODAL ── */
+  .sheet-bg {
+    display: none; position: fixed; inset: 0; z-index: 200;
+    background: rgba(0,0,0,.6);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  .sheet-bg.open { display: block; }
+
+  .sheet {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 201;
+    background: var(--surface);
+    border-radius: 20px 20px 0 0;
+    border-top: 1px solid var(--border);
+    max-height: 92dvh;
+    display: flex; flex-direction: column;
+    transform: translateY(100%);
+    transition: transform .3s cubic-bezier(.32,0,.67,0);
+    padding-bottom: var(--safe-bot);
+  }
+  .sheet-bg.open .sheet {
+    transform: translateY(0);
+    transition: transform .35s cubic-bezier(.34,1.56,.64,1);
+  }
+
+  .sheet-handle {
+    width: 36px; height: 4px; border-radius: 2px;
+    background: var(--border); margin: 10px auto 0;
+    flex-shrink: 0;
+  }
+
+  .sheet-header {
+    padding: 14px 20px 12px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .sheet-title { font-size: 16px; font-weight: 700; margin-bottom: 2px; }
+  .sheet-sub { font-size: 12px; color: var(--text3); font-family: var(--mono); }
+
+  .sheet-body { overflow-y: auto; flex: 1; padding: 16px 20px; -webkit-overflow-scrolling: touch; }
+
+  .sheet-section { margin-bottom: 20px; }
+  .sheet-section-title {
+    font-size: 10px; font-weight: 600; letter-spacing: .8px; text-transform: uppercase;
+    color: var(--text3); margin-bottom: 10px;
+  }
+  .sheet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .sheet-field label { font-size: 10px; color: var(--text3); display: block; margin-bottom: 3px; text-transform: uppercase; letter-spacing: .4px; }
+  .sheet-field .val { font-size: 14px; font-weight: 500; color: var(--text); }
+  .sheet-field .val.mono { font-family: var(--mono); font-size: 12px; font-weight: 400; }
+  .sheet-field .val.empty { color: var(--text3); font-style: italic; }
+
+  .status-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 500;
+  }
+  .status-badge.pendente    { background: rgba(251,191,36,.12);  color: var(--yellow); border: 1px solid rgba(251,191,36,.3); }
+  .status-badge.concluido   { background: rgba(52,211,153,.12);  color: var(--green);  border: 1px solid rgba(52,211,153,.3); }
+  .status-badge.aguarda     { background: rgba(79,142,247,.12);  color: var(--accent); border: 1px solid rgba(79,142,247,.3); }
+
+  /* Custom status dropdown */
+  .status-dropdown { position: relative; display: inline-block; }
+  .status-dropdown-menu {
+    display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 99;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 12px; overflow: hidden; min-width: 170px;
+    box-shadow: 0 8px 32px rgba(0,0,0,.6);
+  }
+  .status-dropdown-menu.open { display: block; }
+  .status-opt {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 16px; font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: background .1s; font-family: inherit; color: var(--text);
+    border-bottom: 1px solid var(--border);
+  }
+  .status-opt:last-child { border-bottom: none; }
+  .status-opt:active { opacity: .7; }
+  .status-opt .dot { width:8px;height:8px;border-radius:50%;flex-shrink:0; }
+
+  .sheet-obs {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px; font-size: 13px; color: var(--text2);
+    line-height: 1.5; min-height: 60px;
+  }
+
+  .sheet-actions {
+    padding: 12px 20px; border-top: 1px solid var(--border);
+    display: flex; gap: 10px; flex-shrink: 0;
+  }
+  .btn-sheet {
+    flex: 1; padding: 13px; border-radius: 12px; border: none;
+    font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer;
+    transition: opacity .15s;
+  }
+  .btn-sheet:active { opacity: .75; }
+  .btn-sheet.primary { background: var(--accent); color: #fff; }
+  .btn-sheet.success { background: rgba(52,211,153,.15); color: var(--green); border: 1px solid rgba(52,211,153,.3); }
+  .btn-sheet.danger  { background: rgba(248,113,113,.1);  color: var(--red);   border: 1px solid rgba(248,113,113,.3); }
+  .btn-sheet.ghost   { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="topbar-title">BPI <span>·</span> Impressoras</div>
+    <div class="topbar-sub" id="topSub">Edifícios Centrais</div>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;">
+    <div style="font-size:11px;color:var(--text3);text-align:right;" id="topCount"></div>
+    <button onclick="resetData()" title="Repor dados originais"
+      style="background:none;border:1px solid var(--border);color:var(--text3);border-radius:8px;padding:5px 9px;font-size:11px;font-family:inherit;cursor:pointer;flex-shrink:0;line-height:1;">↺</button>
+  </div>
+</div>
+
+<div class="stats-row" id="statsRow">
+  <div class="stat-pill active" data-filter="" onclick="filterStatus(this,'')">
+    <strong id="statTotal">0</strong> Total
+  </div>
+  <div class="stat-pill" data-filter="pendente" onclick="filterStatus(this,'pendente')">
+    <strong id="statPendente">0</strong> Pendente
+  </div>
+  <div class="stat-pill" data-filter="aguarda-recolha" onclick="filterStatus(this,'aguarda-recolha')">
+    <strong id="statAguarda">0</strong> Recolha
+  </div>
+  <div class="stat-pill" data-filter="concluido" onclick="filterStatus(this,'concluido')">
+    <strong id="statConcluido">0</strong> Concluído
+  </div>
+</div>
+
+<div class="search-wrap">
+  <div class="search-box">
+    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    <input type="search" id="searchInput" placeholder="Série, morada, modelo…" oninput="doSearch(this.value)" autocomplete="off" autocorrect="off" spellcheck="false">
+    <span class="search-clear" id="searchClear" onclick="clearSearch()" style="display:none;">✕</span>
+  </div>
+</div>
+
+<div class="list" id="list"></div>
+
+<!-- BOTTOM SHEET -->
+<div class="sheet-bg" id="sheetBg" onclick="if(event.target===this)closeSheet()">
+  <div class="sheet" id="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <div class="sheet-title" id="sheetTitle">—</div>
+      <div class="sheet-sub" id="sheetSub">—</div>
+    </div>
+    <div class="sheet-body" id="sheetBody"></div>
+    <div class="sheet-actions" id="sheetActions"></div>
+  </div>
+</div>
+
+<script>
+const RAW_DATA = [{"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "RZH04687", "model_old": "Canon IR 1435i", "ppm": "", "cassete": "", "wifi": "", "customer": "BANCO BPI SA", "morada": "AV CASAL RIBEIRO, 59 - Piso -1 - LISBOA", "city": "Lisboa", "postal": "1049-053", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01653", "mac": "6C F2 D8 4B F2 EE", "entrega": "2026-06-18", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18088", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV CASAL RIBEIRO, 59 - 1 - LISBOA", "city": "Lisboa", "postal": "1049-053", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01510", "mac": "6C F2 D8 4B F3 8A", "entrega": "2026-06-18", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18329", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV CASAL RIBEIRO, 59 - 11 - LISBOA", "city": "Lisboa", "postal": "1049-053", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01728", "mac": "6C F2 D8 4B F4 2A", "entrega": "2026-06-18", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18761", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV CASAL RIBEIRO, 59 - 12 - LISBOA", "city": "Lisboa", "postal": "1049-053", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01721", "mac": "6C F2 D8 4B F4 29", "entrega": "2026-06-18", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18896", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV CASAL RIBEIRO, 59 - 14 - LISBOA", "city": "Lisboa", "postal": "1049-053", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01722", "mac": "6C F2 D8 4B C2 86", "entrega": "2026-06-18", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18127", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV CASAL RIBEIRO, 59 - 15 - LISBOA", "city": "Lisboa", "postal": "1049-053", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01672", "mac": "6C F2 D8 4B F3 F3", "entrega": "2026-06-18", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18302", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV CASAL RIBEIRO, 59 - 16 - LISBOA", "city": "Lisboa", "postal": "1049-053", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01720", "mac": "6C F2 D8 4B F4 41", "entrega": "2026-06-18", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18755", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV CASAL RIBEIRO, 59 - 17 - LISBOA", "city": "Lisboa", "postal": "1049-053", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01426", "mac": "6C F2 D8 4B C1 31", "entrega": "2026-06-18", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18324", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV CASAL RIBEIRO, 59 - 2 - LISBOA", "city": "Lisboa", "postal": "1049-053", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01422", "mac": "6C F2 D8 4B F2 DC", "entrega": "2026-06-18", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18181", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV CASAL RIBEIRO, 59 - 3 - LISBOA", "city": "Lisboa", "postal": "1049-053", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01352", "mac": "6C F2 D8 4B F2 68", "entrega": "2026-06-18", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18314", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV CASAL RIBEIRO, 59 - 4 - LISBOA", "city": "Lisboa", "postal": "1049-053", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01581", "mac": "6C F2 D8 4B C1 D4", "entrega": "2026-06-18", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18114", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV CASAL RIBEIRO, 59 - 5 - LISBOA", "city": "Lisboa", "postal": "1049-053", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01555", "mac": "6C F2 D8 4B F3 5E", "entrega": "2026-06-18", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18315", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV CASAL RIBEIRO, 59 - 5 - LISBOA", "city": "Lisboa", "postal": "1049-053", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01499", "mac": "6C F2 D8 4B F3 88", "entrega": "2026-06-18", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18311", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV CASAL RIBEIRO, 59 - 6 - LISBOA", "city": "Lisboa", "postal": "1049-053", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01587", "mac": "6C F2 D8 4B C1 D5", "entrega": "2026-06-18", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18032", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV CASAL RIBEIRO, 59 - 7 - LISBOA", "city": "Lisboa", "postal": "1049-053", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01579", "mac": "6C F2 D8 4B C1 D2", "entrega": "2026-06-18", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18037", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV CASAL RIBEIRO, 59 - 8 - LISBOA", "city": "Lisboa", "postal": "1049-053", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01389", "mac": "6C F2 D8 4B F2 41", "entrega": "2026-06-18", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18848", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV CASAL RIBEIRO, 59 - 8 - LISBOA", "city": "Lisboa", "postal": "1049-053", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01341", "mac": "6C F2 D8 4B F2 51", "entrega": "2026-06-18", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18398", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV CASAL RIBEIRO, 59 - RC - LISBOA", "city": "Lisboa", "postal": "1049-053", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "Placa de fax ", "serial_new": "48K00711", "mac": "6C F2 D8 4B A3 35", "entrega": "JÁ ENTREGUE (POC)", "instalacao": "", "recolha": "", "obs": "", "status": "concluido"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18081", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV DA BOAVISTA, 1117 - 1 - PORTO", "city": "Porto", "postal": "4100-129", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01411", "mac": "6C F2 D8 4B F1 FD", "entrega": "2026-06-15", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18113", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV DA BOAVISTA, 1117 - 2 - PORTO", "city": "Porto", "postal": "4100-129", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01353", "mac": "6C F2 D8 4B C1 69", "entrega": "2026-06-15", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18124", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV DA BOAVISTA, 1117 - 3 - PORTO", "city": "Porto", "postal": "4100-129", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01423", "mac": "6C F2 D8 4B C1 33", "entrega": "2026-06-15", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18027", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV DA BOAVISTA, 1117 - 5 - PORTO", "city": "Porto", "postal": "4100-129", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01414", "mac": "6C F2 D8 4B C1 2E", "entrega": "2026-06-15", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18070", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV DA BOAVISTA, 1117 - PORTO", "city": "Porto", "postal": "4100-129", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01285", "mac": "6C F2 D8 4B F2 81", "entrega": "2026-06-15", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18849", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV DA REPUBLICA, 2-A - PORTELA", "city": "Portela", "postal": "2685-232", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01505", "mac": "6C F2 D8 4B F3 83", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18128", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV FONTES PEREIRA DE MELO, 51 - 2 - LISBOA", "city": "Lisboa", "postal": "1050-120", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01508", "mac": "6C F2 D8 4B C1 E8", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18180", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV FONTES PEREIRA DE MELO, 51 - 2 - LISBOA", "city": "Lisboa", "postal": "1050-120", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01563", "mac": "6C F2 D8 4B C1 BF", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18112", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV FONTES PEREIRA DE MELO, 51 - 3 - LISBOA", "city": "Lisboa", "postal": "1050-120", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01340", "mac": "6C F2 D8 4B F2 50", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18759", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV FONTES PEREIRA DE MELO, 51 - 3 - LISBOA", "city": "Lisboa", "postal": "1050-120", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "Placa de fax ", "serial_new": "5ML01511", "mac": "6C F2 D8 4B F3 8B", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18080", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV FONTES PEREIRA DE MELO, 51 - 4 - LISBOA", "city": "Lisboa", "postal": "1050-120", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01418", "mac": "6C F2 D8 4B F2 DA", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18182", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV FONTES PEREIRA DE MELO, 51 - 4 - LISBOA", "city": "Lisboa", "postal": "1050-120", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01660", "mac": "6C F2 D8 4B C1 9A", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18328", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV FONTES PEREIRA DE MELO, 51 - 5 - LISBOA", "city": "Lisboa", "postal": "1050-120", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01802", "mac": "6C F2 D8 4B F3 A7", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18335", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV FONTES PEREIRA DE MELO, 51 - 5 - LISBOA", "city": "Lisboa", "postal": "1050-120", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01402", "mac": "6C F2 D8 4B C1 23", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18815", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV FONTES PEREIRA DE MELO, 51 - 6 - LISBOA", "city": "Lisboa", "postal": "1050-120", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01540", "mac": "6C F2 D8 4B C1 C3", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18903", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV FONTES PEREIRA DE MELO, 51 - 6 - LISBOA", "city": "Lisboa", "postal": "1050-120", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01557", "mac": "6C F2 D8 4B C1 BD", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18194", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV FONTES PEREIRA DE MELO, 51 - 7 - LISBOA", "city": "Lisboa", "postal": "1050-120", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01537", "mac": "6C F2 D8 4B F3 63", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18298", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV FONTES PEREIRA DE MELO, 51 - 7 - LISBOA", "city": "Lisboa", "postal": "1050-120", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01553", "mac": "6C F2 D8 4B F3 65", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18888", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV FONTES PEREIRA DE MELO, 51 - 8 - LISBOA", "city": "Lisboa", "postal": "1050-120", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01419", "mac": "6C F2 D8 4B F2 CC", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18748", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV FONTES PEREIRA DE MELO, 51 - 9 - LISBOA", "city": "Lisboa", "postal": "1050-120", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01545", "mac": "6C F2 D8 4B F3 68", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18895", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV FONTES PEREIRA DE MELO, 51 - 9 - LISBOA", "city": "Lisboa", "postal": "1050-120", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01807", "mac": "6C F2 D8 4B C2 A4", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18296", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV FONTES PEREIRA DE MELO, 51 - PISO -1 - LISBOA", "city": "Lisboa", "postal": "1050-120", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01556", "mac": "6C F2 D8 4B C1 CB", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18770", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "AV FONTES PEREIRA DE MELO, 51 - SUB-LOJA - LISBOA", "city": "Lisboa", "postal": "1050-120", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01549", "mac": "6C F2 D8 4B F3 67", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18293", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "Av. das Forças Armadas 125, 1600-079 Lisboa", "city": "Lisboa", "postal": "1049-053", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01518", "mac": "6C F2 D8 4B C1 DD", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18025", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "ESTR CASAL DO CANAS, LT 3 - AMADORA", "city": "Amadora", "postal": "2720-092", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01519", "mac": "6C F2 D8 4B F3 85", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18051", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "ESTR CASAL DO CANAS, LT 3 - AMADORA", "city": "Amadora", "postal": "2720-092", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01392", "mac": "6C F2 D8 4B F2 43", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18125", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "ESTR CASAL DO CANAS, LT 3 - AMADORA", "city": "Amadora", "postal": "2720-092", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01429", "mac": "6C F2 D8 4B C0 54", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18852", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "QT DO PAIZINHO,5 - 2 - CARNAXIDE", "city": "Carnaxide", "postal": "2794-068", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01809", "mac": "6C F2 D8 4B F4 43", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18853", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "QT DO PAIZINHO,5 - 2 - CARNAXIDE", "city": "Carnaxide", "postal": "2794-068", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "Placa de fax ", "serial_new": "5ML01394", "mac": "6C F2 D8 4B C1 20", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18159", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "R DA SAUDADE, 132 - 1 - PORTO", "city": "Porto", "postal": "4150-682", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01801", "mac": "6C F2 D8 4B C2 05", "entrega": "2026-06-15", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18749", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "R DA SAUDADE, 132 - 1 - PORTO", "city": "Porto", "postal": "4150-682", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01381", "mac": "6C F2 D8 4B F2 5F", "entrega": "2026-06-15", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18052", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "R DA SAUDADE, 132 - 2 - PORTO", "city": "Porto", "postal": "4150-682", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01420", "mac": "6C F2 D8 4B F2 59", "entrega": "2026-06-15", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18186", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "R DA SAUDADE, 132 - 4 - PORTO", "city": "Porto", "postal": "4150-682", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "Placa de fax ", "serial_new": "5ML01502", "mac": "6C F2 D8 4B C1 E9", "entrega": "2026-06-15", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18744", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "R DA SAUDADE, 132 - 4 - PORTO", "city": "Porto", "postal": "4150-682", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01798", "mac": "6C F2 D8 4B C2 04", "entrega": "2026-06-15", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18750", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "R DA SAUDADE, 132 - 5 - PORTO", "city": "Porto", "postal": "4150-682", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01428", "mac": "6C F2 D8 4B F2 03", "entrega": "2026-06-15", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18105", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "R DA SAUDADE, 132 - 6 - PORTO", "city": "Porto", "postal": "4150-682", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01779", "mac": "6C F2 D8 4B F3 22", "entrega": "2026-06-15", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18153", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "R DA SAUDADE, 132 - 6 - PORTO", "city": "Porto", "postal": "4150-682", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01506", "mac": "6C F2 D8 4B C1 ED", "entrega": "2026-06-15", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18751", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "R DA SAUDADE, 132 - 6 - PORTO", "city": "Porto", "postal": "4150-682", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01385", "mac": "6C F2 D8 4B C0 AC", "entrega": "2026-06-15", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18752", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "R DA SAUDADE, 132 - 7 - PORTO", "city": "Porto", "postal": "4150-682", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01500", "mac": "6C F2 D8 4B F3 8D", "entrega": "2026-06-15", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18190", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "R DA SAUDADE, 132 - 8 - PORTO", "city": "Porto", "postal": "4150-682", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01503", "mac": "6C F2 D8 4B F3 81", "entrega": "2026-06-15", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18760", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "R DA SAUDADE, 132 - 8 - PORTO", "city": "Porto", "postal": "4150-682", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01409", "mac": "6C F2 D8 4B F1 FE", "entrega": "2026-06-15", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18816", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "R DA SAUDADE, 132 - 9 - PORTO", "city": "Porto", "postal": "4150-682", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01535", "mac": "6C F2 D8 4B F3 64", "entrega": "2026-06-15", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18106", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "R NORBERTO OLIVEIRA, 13 - ODIVELAS", "city": "Odivelas", "postal": "2675-416", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01528", "mac": "6C F2 D8 4B F3 77", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18147", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "R NORBERTO OLIVEIRA, 13 - ODIVELAS", "city": "Odivelas", "postal": "2675-416", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01355", "mac": "6C F2 D8 4B C1 6A", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18187", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "R NORBERTO OLIVEIRA, 13 - ODIVELAS", "city": "Odivelas", "postal": "2675-416", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01388", "mac": "6C F2 D8 4B F2 42", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18218", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "R NORBERTO OLIVEIRA, 13 - ODIVELAS", "city": "Odivelas", "postal": "2675-416", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01531", "mac": "6C F2 D8 4B C1 DA", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18753", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "Rua dos Tratores n.\u00ba 647 - Polo VIP Montijo, Edif\u00edcio 1 Bloco F", "city": "Alto Estanqueiro-Jardia", "postal": "2870-607", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01430", "mac": "6C F2 D8 4B F2 DD", "entrega": "2026-06-15", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18746", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "Rua dos Tratores n.\u00ba 647 - Polo VIP Montijo, Edif\u00edcio 1 Bloco F", "city": "Alto Estanqueiro-Jardia", "postal": "2870-607", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01571", "mac": "6C F2 D8 4B C1 FF", "entrega": "2026-06-15", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18747", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "Rua dos Tratores n.\u00ba 647 - Polo VIP Montijo, Edif\u00edcio 1 Bloco F", "city": "Alto Estanqueiro-Jardia", "postal": "2870-607", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01568", "mac": "6C F2 D8 4B C1 FB", "entrega": "2026-06-15", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "2WP18387", "model_old": "M_IRADV525I_3", "ppm": "52", "cassete": "3 Trays + Pedestal", "wifi": "No", "customer": "BANCO BPI SA", "morada": "Rua Ernesto Melo Antunes, 7 LJ A - Amadora", "city": "Amadora", "postal": "2700-002", "model_new": "IMAGEFORCE 520", "config": "3 Trays + Pedestal", "optional": "", "serial_new": "5ML01372", "mac": "6C F2 D8 4B F2 5A", "entrega": "2026-06-19", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "RZH06360", "model_old": "IR 1435i", "ppm": "", "cassete": "", "wifi": "", "customer": "BANCO BPI SA", "morada": "R PEDRO ALVARES CABRAL, 865/869 - 1", "city": "Rio tinto", "postal": "4435-386", "model_new": "IMAGEFORCE 520", "config": "4 Trays + Pedestal", "optional": "Placa de fax ", "serial_new": "5ML01427", "mac": "6C F2 D8 4B C1 30", "entrega": "2026-06-16", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}, {"legal_owner": "CANON PORTUGAL, S.A.", "serial_old": "RZH05504", "model_old": "IR 1435i", "ppm": "", "cassete": "", "wifi": "", "customer": "BANCO BPI SA", "morada": "R PEDRO ALVARES CABRAL, 865/869 - 1", "city": "Rio tinto", "postal": "4435-386", "model_new": "IMAGEFORCE 520", "config": "4 Trays + Pedestal", "optional": "", "serial_new": "5ML01380", "mac": "6C F2 D8 4B C0 AE", "entrega": "2026-06-16", "instalacao": "", "recolha": "", "obs": "", "status": "pendente"}];
+const STORAGE_KEY = 'bpi_impressoras_v1';
+
+function loadData() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) return JSON.parse(saved);
+  } catch(e) {}
+  return JSON.parse(JSON.stringify(RAW_DATA));
+}
+
+function saveData() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch(e) {}
+}
+
+const data = loadData();
+
+let activeFilter = '';
+let searchQuery = '';
+let activeIdx = null;
+
+function statusLabel(s) {
+  if (s === 'concluido') return 'Concluído';
+  if (s === 'aguarda-recolha') return 'Aguarda Recolha';
+  return 'Pendente';
+}
+function statusClass(s) {
+  if (s === 'concluido') return 'concluido';
+  if (s === 'aguarda-recolha') return 'aguarda';
+  return 'pendente';
+}
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function getFiltered() {
+  const q = searchQuery.toLowerCase();
+  return data.map((r,i) => ({r,i})).filter(({r}) => {
+    if (activeFilter && r.status !== activeFilter) return false;
+    if (!q) return true;
+    return [r.serial_old, r.serial_new, r.morada, r.city, r.model_new, r.model_old, r.mac, r.customer]
+      .some(v => String(v||'').toLowerCase().includes(q));
+  }).sort((a, b) => {
+    const da = a.r.entrega || '';
+    const db = b.r.entrega || '';
+    return da.localeCompare(db);
+  });
+}
+
+function renderStats() {
+  const total = data.length;
+  const pendente = data.filter(r => r.status === 'pendente').length;
+  const aguarda = data.filter(r => r.status === 'aguarda-recolha').length;
+  const concluido = data.filter(r => r.status === 'concluido').length;
+  document.getElementById('statTotal').textContent = total;
+  document.getElementById('statPendente').textContent = pendente;
+  document.getElementById('statAguarda').textContent = aguarda;
+  document.getElementById('statConcluido').textContent = concluido;
+}
+
+function dayOfWeek(dateStr) {
+  if (!dateStr || dateStr.length < 8) return '';
+  const d = new Date(dateStr);
+  if (isNaN(d)) return '';
+  return ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][d.getDay()];
+}
+
+function dateClass(dateStr) {
+  const d = new Date(dateStr);
+  if (isNaN(d)) return '';
+  const today = new Date(); today.setHours(0,0,0,0);
+  const diff = Math.round((d - today) / 86400000);
+  if (diff < 0)  return 'date-late';
+  if (diff <= 2) return 'date-soon';
+  return 'date-ok';
+}
+
+function renderList() {
+  const filtered = getFiltered();
+  const list = document.getElementById('list');
+  document.getElementById('topCount').textContent = `${filtered.length} de ${data.length}`;
+
+  if (!filtered.length) {
+    list.innerHTML = `<div class="empty-state"><div>🔍</div><div>Nenhuma impressora encontrada</div></div>`;
+    return;
+  }
+
+  list.innerHTML = filtered.map(({r, i}) => {
+    const sc = statusClass(r.status);
+    const dc = dateClass(r.entrega);
+
+    const today = new Date(); today.setHours(0,0,0,0);
+    const entregaDate = r.entrega ? new Date(r.entrega) : null;
+    const entregaPassou = entregaDate && entregaDate <= today;
+
+    const quickBtns = r.status === 'pendente' && entregaPassou
+      ? `<div class="quick-actions">
+           <button class="qa-btn done"    onclick="event.stopPropagation();quickMark(${i},'concluido')">✓ Feita</button>
+           <button class="qa-btn aguarda" onclick="event.stopPropagation();quickMark(${i},'aguarda-recolha')">⏳ Aguarda Recolha</button>
+         </div>`
+      : r.status === 'aguarda-recolha'
+      ? `<div class="quick-actions">
+           <button class="qa-btn done"   onclick="event.stopPropagation();quickMark(${i},'concluido')">✓ Feita</button>
+           <button class="qa-btn revert" onclick="event.stopPropagation();quickMark(${i},'pendente')">↩ Reverter</button>
+         </div>`
+      : r.status === 'concluido'
+      ? `<div class="quick-actions">
+           <button class="qa-btn revert" onclick="event.stopPropagation();quickMark(${i},'pendente')">↩ Reverter</button>
+         </div>`
+      : '';
+
+    return `
+    <div>
+      <div class="card" onclick="openSheet(${i})">
+        <div class="card-status ${sc}"></div>
+        <div class="card-body">
+          <div class="card-title">${esc(r.morada) || '—'}</div>
+          <div class="card-sub">${esc(r.city||'')}${r.postal ? ' · ' + r.postal : ''}</div>
+          <div class="card-meta">
+            <span class="card-tag">${esc(r.serial_old||'—')}</span>
+            <span class="card-tag new-model">${esc(r.model_new||'—')}</span>
+            <span class="card-tag new-model">${esc(r.serial_new||'—')}</span>
+            ${r.entrega ? `<span class="card-tag ${dc}" style="display:flex;flex-direction:column;align-items:center;gap:1px;">${esc(r.entrega)}<span style="font-size:9px;opacity:.7;letter-spacing:.3px;">${dayOfWeek(r.entrega)}</span></span>` : ''}
+          </div>
+        </div>
+        <div class="card-arrow">›</div>
+      </div>
+      ${quickBtns}
+    </div>`;
+  }).join('');
+}
+
+function filterStatus(el, status) {
+  activeFilter = status;
+  document.querySelectorAll('.stat-pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  renderList();
+}
+
+function doSearch(val) {
+  searchQuery = val;
+  document.getElementById('searchClear').style.display = val ? 'block' : 'none';
+  renderList();
+}
+
+function clearSearch() {
+  searchQuery = '';
+  document.getElementById('searchInput').value = '';
+  document.getElementById('searchClear').style.display = 'none';
+  renderList();
+}
+
+function openSheet(idx) {
+  activeIdx = idx;
+  const r = data[idx];
+  document.getElementById('sheetTitle').textContent = r.morada || '—';
+  document.getElementById('sheetSub').textContent = (r.serial_old || '') + (r.serial_new ? ' → ' + r.serial_new : '');
+
+  const sc = statusClass(r.status);
+  _currentStatus = r.status;
+  renderSheetBody(idx);
+
+  const actions = document.getElementById('sheetActions');
+  actions.innerHTML = `
+    <button class="btn-sheet ghost" onclick="closeSheet()">Fechar</button>
+    <button class="btn-sheet primary" onclick="saveSheet(${idx})">Guardar</button>
+  `;
+
+  document.getElementById('sheetBg').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function renderSheetBody(idx) {
+  const r = data[idx];
+  const sc = statusClass(r.status);
+  const cf = (r.custom_fields || []);
+
+  const cfHtml = cf.length ? cf.map((f, fi) => `
+    <div class="sheet-field" style="position:relative;">
+      <input class="sf-label-input" value="${esc(f.name)}" placeholder="Nome" data-cf-name="${fi}"
+        style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;background:transparent;border:none;outline:none;width:100%;margin-bottom:3px;font-family:inherit;font-weight:600;">
+      <div style="display:flex;align-items:center;gap:6px;">
+        <input class="sf-val-input" value="${esc(f.value)}" placeholder="Valor…" data-cf-val="${fi}"
+          style="flex:1;font-size:14px;font-weight:500;background:transparent;border:none;outline:none;color:var(--text);font-family:inherit;">
+        <span onclick="removeCF(${idx},${fi})" style="color:var(--text3);font-size:14px;cursor:pointer;padding:2px 4px;">✕</span>
+      </div>
+    </div>`).join('') : '';
+
+  document.getElementById('sheetBody').innerHTML = `
+    <div class="sheet-section">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <div class="status-dropdown" id="statusDropdown">
+          <div class="status-badge ${sc}" onclick="toggleStatusDropdown()" style="cursor:pointer;user-select:none;">
+            <span style="width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block;"></span>
+            <span id="statusLabel">${statusLabel(r.status)}</span>
+            <span style="font-size:10px;opacity:.6;">▾</span>
+          </div>
+          <div class="status-dropdown-menu" id="statusMenu">
+            <div class="status-opt" onclick="setStatus('pendente')">
+              <span class="dot" style="background:var(--yellow);box-shadow:0 0 5px var(--yellow);"></span> Pendente
+            </div>
+            <div class="status-opt" onclick="setStatus('aguarda-recolha')">
+              <span class="dot" style="background:var(--accent);box-shadow:0 0 5px var(--accent);"></span> Aguarda Recolha
+            </div>
+            <div class="status-opt" onclick="setStatus('concluido')">
+              <span class="dot" style="background:var(--green);box-shadow:0 0 5px var(--green);"></span> Concluído
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="sheet-grid">
+        ${sf('Série Antigo','sf_serial_old',r.serial_old,'mono')}
+        ${sf('Série Novo','sf_serial_new',r.serial_new,'mono')}
+        ${sf('Modelo Antigo','sf_model_old',r.model_old)}
+        ${sf('Novo Modelo','sf_model_new',r.model_new)}
+        ${sf('Config.','sf_config',r.config)}
+        ${sf('MAC','sf_mac',r.mac,'mono')}
+        ${sf('PPM','sf_ppm',r.ppm)}
+        ${sf('Opcional','sf_optional',r.optional)}
+      </div>
+    </div>
+    <div class="sheet-section">
+      <div class="sheet-section-title">Localização</div>
+      <div class="sheet-grid">
+        <div class="sheet-field" style="grid-column:1/-1">${sfRaw('Morada','sf_morada',r.morada)}</div>
+        ${sf('Cidade','sf_city',r.city)}
+        ${sf('Código Postal','sf_postal',r.postal,'mono')}
+      </div>
+    </div>
+    <div class="sheet-section">
+      <div class="sheet-section-title">Datas</div>
+      <div class="sheet-grid">
+        ${sf('Entrega','sf_entrega',r.entrega)}
+        ${sf('Instalação','sf_instalacao',r.instalacao)}
+        ${sf('Recolha','sf_recolha',r.recolha)}
+      </div>
+    </div>
+    <div class="sheet-section">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <div class="sheet-section-title" style="margin-bottom:0;">Campos Extra</div>
+        <button onclick="addCF(${idx})" style="background:rgba(79,142,247,.15);border:1px solid rgba(79,142,247,.3);color:var(--accent);padding:4px 12px;border-radius:20px;font-size:11px;font-weight:600;font-family:inherit;cursor:pointer;">+ Campo</button>
+      </div>
+      <div class="sheet-grid" id="cfGrid">${cfHtml}</div>
+    </div>
+    <div class="sheet-section">
+      <div class="sheet-section-title">Observações</div>
+      <textarea id="sf_obs" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px;font-size:13px;color:var(--text);font-family:inherit;outline:none;min-height:70px;resize:none;">${esc(r.obs||'')}</textarea>
+    </div>
+  `;
+}
+
+function sf(label, id, val, cls) {
+  return `<div class="sheet-field">
+    <label>${label}</label>
+    <input id="${id}" value="${esc(val||'')}" class="sf-val-input ${cls||''}"
+      style="font-size:14px;font-weight:500;background:transparent;border:none;outline:none;color:var(--text);font-family:${cls==='mono'?'var(--mono)':'inherit'};width:100%;">
+  </div>`;
+}
+function sfRaw(label, id, val) {
+  return `<label style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">${label}</label>
+    <input id="${id}" value="${esc(val||'')}"
+      style="font-size:14px;font-weight:500;background:transparent;border:none;outline:none;color:var(--text);font-family:inherit;width:100%;">`;
+}
+
+let _currentStatus = 'pendente';
+
+function toggleStatusDropdown() {
+  document.getElementById('statusMenu').classList.toggle('open');
+}
+function setStatus(val) {
+  _currentStatus = val;
+  const sc = statusClass(val);
+  const badge = document.querySelector('#statusDropdown .status-badge');
+  badge.className = `status-badge ${sc}`;
+  document.getElementById('statusLabel').textContent = statusLabel(val);
+  document.getElementById('statusMenu').classList.remove('open');
+}
+// Close dropdown when tapping outside
+document.addEventListener('click', e => {
+  const dd = document.getElementById('statusDropdown');
+  if (dd && !dd.contains(e.target)) {
+    const menu = document.getElementById('statusMenu');
+    if (menu) menu.classList.remove('open');
+  }
+});
+
+function addCF(idx) {
+  if (!data[idx].custom_fields) data[idx].custom_fields = [];
+  data[idx].custom_fields.push({ name: '', value: '' });
+  renderSheetBody(idx);
+  // focus the new name input
+  const inputs = document.querySelectorAll('[data-cf-name]');
+  if (inputs.length) inputs[inputs.length-1].focus();
+}
+
+function removeCF(idx, fi) {
+  data[idx].custom_fields.splice(fi, 1);
+  renderSheetBody(idx);
+}
+
+function saveSheet(idx) {
+  const g = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+  data[idx].serial_old  = g('sf_serial_old');
+  data[idx].serial_new  = g('sf_serial_new');
+  data[idx].model_old   = g('sf_model_old');
+  data[idx].model_new   = g('sf_model_new');
+  data[idx].config      = g('sf_config');
+  data[idx].mac         = g('sf_mac');
+  data[idx].ppm         = g('sf_ppm');
+  data[idx].optional    = g('sf_optional');
+  data[idx].morada      = g('sf_morada');
+  data[idx].city        = g('sf_city');
+  data[idx].postal      = g('sf_postal');
+  data[idx].entrega     = g('sf_entrega');
+  data[idx].instalacao  = g('sf_instalacao');
+  data[idx].recolha     = g('sf_recolha');
+  data[idx].obs         = g('sf_obs');
+  data[idx].status      = _currentStatus;
+  // Save custom fields
+  const cfNames = document.querySelectorAll('[data-cf-name]');
+  const cfVals  = document.querySelectorAll('[data-cf-val]');
+  data[idx].custom_fields = Array.from(cfNames).map((el, i) => ({
+    name: el.value.trim(), value: cfVals[i]?.value.trim() || ''
+  })).filter(f => f.name);
+
+  saveData();
+  closeSheet();
+  renderStats();
+  renderList();
+}
+
+function closeSheet() {
+  document.getElementById('sheetBg').classList.remove('open');
+  document.body.style.overflow = '';
+  activeIdx = null;
+}
+
+function quickMark(idx, status) {
+  data[idx].status = status;
+  saveData();
+  renderStats();
+  renderList();
+}
+
+function markDone(idx) {
+  data[idx].status = 'concluido';
+  saveData();
+  closeSheet();
+  renderStats();
+  renderList();
+}
+
+function markPending(idx) {
+  data[idx].status = 'pendente';
+  saveData();
+  closeSheet();
+  renderStats();
+  renderList();
+}
+
+function resetData() {
+  if (!confirm('Repor todos os dados originais? Perdes todas as alterações.')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  Object.assign(data, JSON.parse(JSON.stringify(RAW_DATA)));
+  data.length = RAW_DATA.length;
+  renderStats();
+  renderList();
+}
+
+// Init
+renderStats();
+renderList();
+</script>
+</body>
+</html>
